@@ -213,13 +213,22 @@ macro_rules! init_enable_hook {
 }
 
 /// Creates a closure for detouring that logs the input arguments then calls the original function and logs the result
+/// 
+/// prefix with "prudent" to log arguments before the call.
 #[macro_export]
 macro_rules! log_call {
-    ( $hook:expr, $( $args:ident ),* ) => {
+    ( prudent $hook:expr, $( $args:ident ),* ) => {
         |$($args),*| {
             debug!("{} called with args: {:?}", stringify!($hook), ($($args),*));
             let res = $hook.call($($args),*);
             debug!("{} returned: {:?}", stringify!($hook), res);
+            res
+        }
+    };
+    ( $hook:expr, $( $args:ident ),* ) => {
+        |$($args),*| {
+            let res = $hook.call($($args),*);
+            debug!("{}{:?} -> {:?}", stringify!($hook), ($($args),*) , res);
             res
         }
     };
@@ -255,6 +264,22 @@ impl DxVersion {
         match unsafe { GetModuleHandleW(PCWSTR(module.as_ptr() as _)) } {
             Ok(_) => Self::Dx11,
             Err(_) => Self::Dx12,
+        }
+    }
+
+    /// Generate the full module name depending on the dx version
+    pub fn module_name(&self, prefix: &str) -> String {
+        match self {
+            DxVersion::Dx11 => format!("{prefix}_rmdwin7_f.dll"),
+            DxVersion::Dx12 => format!("{prefix}_rmdwin10_f.dll"),
+        }
+    }
+
+    /// Generate the main exe name based on dx version
+    pub fn binary_name(&self) -> String {
+        match self {
+            DxVersion::Dx11 => format!("Control_DX11.exe"),
+            DxVersion::Dx12 => format!("Control_DX12.exe"),
         }
     }
 }

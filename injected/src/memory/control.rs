@@ -1,12 +1,14 @@
+use std::cell::LazyCell;
+
 use retour::static_detour;
 
 use crate::{
     init_enable_hook,
-    memory::AddressLocation,
+    memory::{AddressLocation, DX_VERSION},
     tas_player::{PlaybackState, TasPlayer},
 };
 
-use super::DxVersion;
+const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.binary_name());
 
 static_detour! {
     // pub static creategame1: unsafe extern "system" fn(usize); // 1405467e0
@@ -16,19 +18,14 @@ static_detour! {
 }
 
 pub fn init() {
-    let module_name: String = match *crate::memory::DX_VERSION {
-        DxVersion::Dx11 => "Control_DX11.exe",
-        DxVersion::Dx12 => "Control_DX12.exe",
-    }
-    .into();
 
     let update_world_address_current = AddressLocation::PatternScan {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         pattern: "48 8b c4 55 53 56 57 41 54 41 55 41 56 41 57 48 8d 68 a8 48 81 ec 18 01 00 00 48 c7 45 a8 fe ff ff ff 0f 29 70 a8 44 0f 29 40 98 48 8b f1 b1 01".into(),
     };
 
     let update_world_address_legacy = AddressLocation::PatternScan {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         pattern: "48 8b c4 55 53 56 57 41 54 41 55 41 56 41 57 48 8d 6c 24 b8 48 81 ec 48 01 00 00 48 c7 45 d8 fe ff ff ff 0f 29 70 a8 44 0f 29 40 98 48 8b f1 48 8d 8d 90 00 00 00".into()
     };
 

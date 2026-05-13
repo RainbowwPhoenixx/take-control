@@ -1,42 +1,42 @@
-use crate::{init_enable_hook, log_call};
 
-use super::{AddressLocation, DxVersion};
+use std::cell::LazyCell;
+
+use crate::{
+    init_enable_hook, log_call,
+    memory::{AddressLocation, DX_VERSION},
+};
+
+const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.module_name("coregame"));
 
 #[allow(non_snake_case)]
 pub fn init() {
-    let module_name: String = match *crate::memory::DX_VERSION {
-        DxVersion::Dx11 => "coregame_rmdwin7_f.dll",
-        DxVersion::Dx12 => "coregame_rmdwin10_f.dll",
-    }
-    .into();
-
     let hostLanMultiplayerGame_address = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "?hostLanMultiplayerGame@GameSessionParameters@coregame@@SA?AV12@PEBD00M@Z".into(),
     };
     let joinLanMultiplayerGame_address = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "?joinLanMultiplayerGame@GameSessionParameters@coregame@@SA?AV12@AEBVNetworkAddress@net@@@Z".into(),
     };
     let joinPlatformSessionGame_address = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "?joinPlatformSessionGame@GameSessionParameters@coregame@@SA?AV12@PEBD@Z".into(),
     };
     let loadSinglePlayerGame_address = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "?loadSinglePlayerGame@GameSessionParameters@coregame@@SA?AV12@PEBD00M@Z".into(),
     };
     let startAutoJoinMultiplayerGame_address = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "?startAutoJoinMultiplayerGame@GameSessionParameters@coregame@@SA?AV12@PEBD00M@Z"
             .into(),
     };
     let startLocalMultiplayerPlayerLevel_address = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "?startLocalMultiplayerPlayerLevel@GameSessionParameters@coregame@@SA?AV12@AEBVString@r@@00_NM@Z".into(),
     };
     let startSinglePlayerLevel_address = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol:
             "?startSinglePlayerLevel@GameSessionParameters@coregame@@SA?AV12@AEBVString@r@@00_N1M@Z"
                 .into(),

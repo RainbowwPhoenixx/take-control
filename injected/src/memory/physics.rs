@@ -1,8 +1,13 @@
 use character_controller::CharacterControllerState;
 
-use crate::init_enable_hook;
+use std::cell::LazyCell;
 
-use super::{AddressLocation, DxVersion};
+use crate::{
+    init_enable_hook,
+    memory::{AddressLocation, DX_VERSION}, transparent_call,
+};
+
+const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.module_name("physics"));
 
 pub mod physics_scene {
     use retour::static_detour;
@@ -55,18 +60,12 @@ pub mod character_controller {
 }
 
 pub fn init() {
-    let module_name: String = match *crate::memory::DX_VERSION {
-        DxVersion::Dx11 => "physics_rmdwin7_f.dll",
-        DxVersion::Dx12 => "physics_rmdwin10_f.dll",
-    }
-    .into();
-
     let start_step_addr = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "?startStep@PhysicsScene@physics@@QEAAXXZ".into(),
     };
     let char_controller_ctor_addr = AddressLocation::ModuleExport {
-        module_name: module_name.clone(),
+        module_name: MODULE_NAME.clone(),
         symbol: "??0CharacterController@physics@@QEAA@AEAVCharacterControllerState@1@PEAVGameObject@r@@H@Z".into(),
     };
 
@@ -80,7 +79,7 @@ pub fn init() {
     };
 
     init_enable_hook!(
-        physics_scene::startStep,                       @ start_step_addr ->           |this| physics_scene::startStep.call(this);
+        physics_scene::startStep,                       @ start_step_addr ->           transparent_call!(physics_scene::startStep, this);
         character_controller::CharacterController_ctor, @ char_controller_ctor_addr -> char_ctor;
     );
 }

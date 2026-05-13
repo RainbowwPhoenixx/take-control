@@ -5,15 +5,9 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 
 use crate::{init_enable_hook, memory::DX_VERSION, tas_player::TasPlayer, transparent_call};
 
-use super::{AddressLocation, DxVersion};
+use super::{AddressLocation};
 
-const MODULE_NAME: LazyCell<String> = LazyCell::new(|| {
-    match *DX_VERSION {
-        DxVersion::Dx11 => "app_rmdwin7_f.dll",
-        DxVersion::Dx12 => "app_rmdwin10_f.dll",
-    }
-    .into()
-});
+const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.module_name("app"));
 pub const G_WINDOW_PTR: LazyCell<AddressLocation> = LazyCell::new(|| AddressLocation::Address {
     module_name: MODULE_NAME.clone(),
     offset: 0x1fc50,
