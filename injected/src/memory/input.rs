@@ -5,7 +5,10 @@ use std::cell::LazyCell;
 use retour::static_detour;
 
 use crate::{
-    init_enable_hook, log_call, memory::{AddressLocation, DX_VERSION}, transparent_call
+    init_enable_hook,
+    memory::{Address, AddressLocation, DX_VERSION},
+    tas_player::{PlaybackState, TasPlayer},
+    transparent_call,
 };
 
 const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.module_name("input"));
@@ -15,50 +18,58 @@ static_detour! {
 }
 
 pub fn init() {
-    let get_mouse_deltax_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?getMouseDeltaX@InputX86@input@@QEAAMXZ".into(),
-    };
-    let get_instance_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?getInstance@InputManager@input@@SAPEAV12@XZ".into(),
-    };
-    let get_action_name_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?getActionName@InputManager@input@@QEAA?AV?$InplaceString@$0IA@@r@@H@Z".into(),
-    };
-    let get_action_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?getAction@InputManager@input@@QEAAHAEBV?$InplaceWString@$0IA@@r@@@Z".into(),
-    };
-    let get_gamepad_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?getGamepad@InputManager@input@@QEAAPEAVGamepad@2@XZ".into(),
-    };
-    let set_console_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?setConsole@InputManager@input@@QEAAX_N@Z".into(),
-    };
-    let get_axis_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?getAxis@Gamepad@input@@QEBAMH@Z".into(),
-    };
-    let kb_key_down_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?keyDown@Keyboard@input@@QEBA_NH@Z".into(),
-    };
-    let kb_key_pressed_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?keyPressed@Keyboard@input@@QEBA_NH@Z".into(),
-    };
-    let i_key_down_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?keyDown@InputX86@input@@QEBA_NG@Z".into(),
-    };
-    let i_key_pressed_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?keyClicked@InputX86@input@@QEAA_NG@Z".into(),
-    };
+    let get_mouse_deltax_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?getMouseDeltaX@InputX86@input@@QEAAMXZ".into()),
+    );
+    let get_instance_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?getInstance@InputManager@input@@SAPEAV12@XZ".into()),
+    );
+    let get_action_name_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export(
+            "?getActionName@InputManager@input@@QEAA?AV?$InplaceString@$0IA@@r@@H@Z".into(),
+        ),
+    );
+    let get_action_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export(
+            "?getAction@InputManager@input@@QEAAHAEBV?$InplaceWString@$0IA@@r@@@Z".into(),
+        ),
+    );
+    let get_gamepad_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?getGamepad@InputManager@input@@QEAAPEAVGamepad@2@XZ".into()),
+    );
+    let set_console_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?setConsole@InputManager@input@@QEAAX_N@Z".into()),
+    );
+    let get_axis_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?getAxis@Gamepad@input@@QEBAMH@Z".into()),
+    );
+    let kb_key_down_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?keyDown@Keyboard@input@@QEBA_NH@Z".into()),
+    );
+    let kb_key_pressed_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?keyPressed@Keyboard@input@@QEBA_NH@Z".into()),
+    );
+    let i_key_down_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?keyDown@InputX86@input@@QEBA_NG@Z".into()),
+    );
+    let i_key_pressed_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?keyClicked@InputX86@input@@QEAA_NG@Z".into()),
+    );
+    let i_update_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?update@InputX86@input@@QEAAXXZ".into()),
+    );
 
     init_enable_hook!(
         GetMouseDeltaX,               @ get_mouse_deltax_address -> transparent_call!(GetMouseDeltaX, this);
@@ -68,11 +79,26 @@ pub fn init() {
         input_manager::getGamepad,    @ get_gamepad_address      -> transparent_call!(input_manager::getGamepad, this);
         input_manager::setConsole,    @ set_console_address      -> transparent_call!(input_manager::setConsole, this, value);
         gamepad::getAxis,             @ get_axis_address         -> transparent_call!(gamepad::getAxis, this, axis);
-        keyboard::keyDown,            @ kb_key_down_address      -> log_call!(keyboard::keyDown, this, key);
-        keyboard::keyPressed,         @ kb_key_pressed_address   -> log_call!(keyboard::keyPressed, this, key);
-        input_x86::keyDown,           @ i_key_down_address       -> log_call!(input_x86::keyDown, this, key);
-        input_x86::keyClicked,        @ i_key_pressed_address    -> log_call!(input_x86::keyClicked, this, key);
+        keyboard::keyDown,            @ kb_key_down_address      -> transparent_call!(keyboard::keyDown, this, key);
+        keyboard::keyPressed,         @ kb_key_pressed_address   -> transparent_call!(keyboard::keyPressed, this, key);
+        input_x86::keyDown,           @ i_key_down_address       -> transparent_call!(input_x86::keyDown, this, key);
+        input_x86::keyClicked,        @ i_key_pressed_address    -> transparent_call!(input_x86::keyClicked, this, key);
+        input_x86::update,            @ i_update_address         -> custom_update;
     );
+}
+
+fn custom_update(this: *mut input_x86::InputX86) {
+    unsafe { input_x86::update.call(this) }
+
+    let player = TasPlayer::get();
+    if player.state != PlaybackState::Stopped {
+        let controller = player.get_controller();
+        unsafe { this.as_mut_unchecked()}.set_down(1, controller.current.left_click);
+        unsafe { this.as_mut_unchecked()}.set_down(2, controller.current.right_click);
+        unsafe { this.as_mut_unchecked()}.set_down(4, false);
+        unsafe { this.as_mut_unchecked()}.set_down(5, false);
+        unsafe { this.as_mut_unchecked()}.set_down(6, false);
+    }
 }
 
 pub mod input_manager {
@@ -120,7 +146,7 @@ pub mod gamepad {
 
     pub struct Gamepad {}
     #[repr(C)]
-    // TODO: confirm that this is the actual ordrer
+    // TODO: confirm that this is the actual order
     pub enum GamepadAxis {
         LeftX = 0,
         LeftY = 1,
@@ -145,9 +171,24 @@ pub mod keyboard {
 pub mod input_x86 {
     use retour::static_detour;
 
+    #[repr(C)]
+    pub struct InputX86 {
+        vtable: usize,
+        pub is_active: bool,
+        pub down_keys: [i16; 258],
+        pub clicked_keys: [i16; 258],
+    }
+
+    impl InputX86 {
+        pub fn set_down(&mut self, key: usize, state: bool) {
+            self.down_keys[key] = if state { -1 } else { 0 }
+        }
+    }
+
     static_detour! {
-        pub static keyDown: unsafe extern "system" fn(usize, u16) -> bool;
-        pub static keyClicked: unsafe extern "system" fn(usize, u16) -> bool;
+        pub static keyDown: unsafe extern "system" fn(*const InputX86, u16) -> bool;
+        pub static keyClicked: unsafe extern "system" fn(*const InputX86, u16) -> bool;
+        pub static update: unsafe extern "system" fn(*mut InputX86);
     }
 }
 

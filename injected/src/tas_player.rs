@@ -1,10 +1,16 @@
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use tracing::{error, info};
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::{
+    Foundation::{LPARAM, WPARAM},
+    UI::Input::{RAWINPUT, RAWINPUTHEADER, RAWMOUSE},
+};
 
 use crate::{
-    memory::app::{handle_keydown, handle_keyup},
+    memory::{
+        app::{self, handle_keydown, handle_keyup},
+        rl::lockless_fifo,
+    },
     script::Script,
     windows_types::VirtualKeyCode,
 };
@@ -19,7 +25,7 @@ pub enum PlaybackState {
     Skipping,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct HalfControllerState {
     pub forward: bool,
     pub backward: bool,
@@ -76,13 +82,8 @@ impl TasPlayer {
     }
 
     /// Starts the TAS
-    /// If file is None, replay the current tas
-    pub fn start(&mut self, file: Option<String>) {
+    pub fn start(&mut self) {
         self.stop();
-
-        if let Some(file) = file {
-            self.script_name = file;
-        }
 
         let path = if let Some(':') = self.script_name.chars().nth(1) {
             self.script_name.clone()
@@ -123,8 +124,13 @@ impl TasPlayer {
         info!("Started TAS")
     }
 
-    pub fn resume(&mut self) {
-        self.state = PlaybackState::Playing;
+    pub fn toggle_pause(&mut self) {
+        self.state = match self.state {
+            PlaybackState::Paused => PlaybackState::Playing,
+            PlaybackState::Playing => PlaybackState::Paused,
+            PlaybackState::Skipping => PlaybackState::Paused,
+            PlaybackState::Stopped => return,
+        }
     }
 
     /// Stops the TAS
@@ -154,6 +160,7 @@ impl TasPlayer {
         let next_line = &script.lines[self.next_line];
         if next_line.tick == self.current_tick {
             self.next_line += 1;
+            // Update kb
             for key in &next_line.keys {
                 let (down, code) = match key {
                     'W' => (true, VirtualKeyCode::W),
@@ -168,22 +175,32 @@ impl TasPlayer {
                 };
 
                 if down {
-                    let window_ptr = crate::memory::app::G_WINDOW_PTR.resolve() as *const usize;
+                    let window_ptr = crate::memory::app::G_WINDOW_PTR.resolve();
                     unsafe {
-                        handle_keydown.call(
-                            window_ptr.read(),
-                            true,
-                            WPARAM(code as usize),
-                            LPARAM(0),
-                        )
+                        handle_keydown.call(window_ptr, true, WPARAM(code as usize), LPARAM(0))
                     }
                 } else {
-                    unsafe { handle_keyup.call(0, code as u64) }
+                    unsafe { handle_keyup.call(std::ptr::null(), code as u64) }
+                }
+            }
+
+            // Update mouse
+            if let Some(mouse) = next_line.mouse {
+                self.controller.current.mouse_pos = mouse;
+            }
+            if let Some((lmb, rmb)) = next_line.mouse_buttons {
+                if let Some(down) = lmb {
+                    self.controller.current.left_click = down
+                }
+                if let Some(down) = rmb {
+                    self.controller.current.right_click = down
                 }
             }
         }
+        do_mouse(self.controller.current.mouse_pos);
 
         self.current_tick += 1;
+        self.controller.previous = self.controller.current.clone();
         if self.current_tick == self.pauseat_tick {
             self.state = PlaybackState::Paused
         }
@@ -192,4 +209,45 @@ impl TasPlayer {
     pub fn should_block_user_inputs(&self) -> bool {
         self.state != PlaybackState::Stopped
     }
+
+    pub fn set_script_name(&mut self, script_name: String) {
+        self.script_name = script_name;
+    }
+
+    pub fn get_controller(&self) -> &ControllerState {
+        &self.controller
+    }
+}
+
+fn do_mouse((x, y): (i32, i32)) {
+    // Some fields are set to 0 because they are just ignored by the game so we dont need to bother
+    let raw = RAWINPUT {
+        header: RAWINPUTHEADER {
+            dwType: windows::Win32::UI::Input::RIM_TYPEMOUSE.0,
+            dwSize: 0,
+            hDevice: windows::Win32::Foundation::HANDLE(0),
+            wParam: windows::Win32::Foundation::WPARAM(0),
+        },
+        data: windows::Win32::UI::Input::RAWINPUT_0 {
+            mouse: RAWMOUSE {
+                usFlags: windows::Win32::UI::Input::MOUSE_STATE(0),
+                Anonymous: unsafe { std::mem::zeroed() },
+                ulRawButtons: 0,
+                lLastX: x,
+                lLastY: y,
+                ulExtraInformation: 0,
+            },
+        },
+    };
+
+    let event = app::event::InputEvent::new(raw);
+
+    unsafe {
+        lockless_fifo::push.call(
+            crate::memory::app::G_WINDOW_PTR.read().event_queue,
+            &raw const event as usize,
+            0x44,
+            false,
+        )
+    };
 }

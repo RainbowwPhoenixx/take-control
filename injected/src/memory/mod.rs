@@ -1,7 +1,7 @@
 #![allow(unused)]
 #![warn(unused_imports)]
 
-use std::cell::LazyCell;
+use std::{cell::LazyCell, marker::PhantomData};
 
 use windows::{
     Win32::System::{
@@ -34,52 +34,57 @@ macro_rules! caller_address {
     };
 }
 
-/// Methods for finding an address
-pub enum AddressLocation {
-    Address {
-        module_name: String,
-        offset: usize,
-    },
-    Pointerchain {
-        base: usize,
-        offsets: Vec<isize>,
-    },
-    PatternScan {
-        module_name: String,
-        pattern: String,
-    },
-    ModuleExport {
-        module_name: String,
-        symbol: String,
-    },
+/// Specifies a value in the process memory
+pub struct AddressLocation<T = usize> {
+    module_name: String,
+    address: Address,
+    _p: PhantomData<T>,
 }
 
-impl AddressLocation {
-    /// Resolve the address location into an address
-    pub fn resolve(&self) -> usize {
-        match self {
-            AddressLocation::Address {
-                module_name,
-                offset,
-            } => Self::get_module_base(&module_name) + offset,
-            AddressLocation::ModuleExport {
-                module_name,
-                symbol,
-            } => Self::get_module_symbol_address(module_name, symbol),
-            AddressLocation::PatternScan {
-                module_name,
-                pattern,
-            } => Self::get_module_pattern_address(&module_name, &pattern),
-            _ => todo!(),
+/// Specifies a way to obtain a value
+pub enum Address {
+    Chain(Vec<isize>),
+    Pattern(String),
+    Export(String),
+}
+
+impl<T> AddressLocation<T> {
+    pub fn new(module_name: String, address: Address) -> Self {
+        Self {
+            module_name,
+            address,
+            _p: PhantomData,
         }
     }
-    /// Read a value from the address
-    fn read(&self) {
-        unimplemented!()
+
+    /// Resolve the address location into an address
+    pub fn resolve(&self) -> *mut T {
+        match &self.address {
+            Address::Chain(offsets) => {
+                let mut address = Self::get_module_base(&self.module_name) as isize + offsets[0];
+
+                for offset in &offsets[1..] {
+                    let value = unsafe { (address as *const isize).read() };
+                    address = value + offset;
+                }
+
+                address as *mut T
+            }
+            Address::Export(symbol) => {
+                Self::get_module_symbol_address(&self.module_name, symbol) as *mut T
+            }
+            Address::Pattern(pattern) => {
+                Self::get_module_pattern_address(&self.module_name, pattern) as *mut T
+            }
+        }
     }
-    /// Write a value to the address
-    fn write(&self) {
-        unimplemented!()
+
+    /// Read a value from the address
+    pub fn read(&self) -> &T {
+        unsafe { self.resolve().as_ref_unchecked() }
+    }
+    pub fn read_mut(&self) -> &mut T {
+        unsafe { self.resolve().as_mut_unchecked() }
     }
 
     fn get_module_symbol_address(module_str: &str, symbol_str: &str) -> usize {
@@ -196,7 +201,7 @@ macro_rules! init_enable_hook {
                             error!("Failed to init hook {name}! {e}");
                             succeed = false;
                         }
-        
+
                         // enable
                         if let Err(e) = unsafe { $hook.enable() } {
                             error!("Failed to enable hook {name}! {e}");
@@ -213,13 +218,13 @@ macro_rules! init_enable_hook {
 }
 
 /// Creates a closure for detouring that logs the input arguments then calls the original function and logs the result
-/// 
+///
 /// prefix with "prudent" to log arguments before the call.
 #[macro_export]
 macro_rules! log_call {
     ( prudent $hook:expr, $( $args:ident ),* ) => {
         |$($args),*| {
-            debug!("{} called with args: {:?}", stringify!($hook), ($($args),*));
+            debug!("{} called with args: {:?}", stringify!($hook), ($(&$args),*));
             let res = $hook.call($($args),*);
             debug!("{} returned: {:?}", stringify!($hook), res);
             res
@@ -227,8 +232,9 @@ macro_rules! log_call {
     };
     ( $hook:expr, $( $args:ident ),* ) => {
         |$($args),*| {
+            let formatted_args = format!("{}{:?}", stringify!($hook), ($(&$args),*));
             let res = $hook.call($($args),*);
-            debug!("{}{:?} -> {:?}", stringify!($hook), ($($args),*) , res);
+            debug!("{formatted_args} -> {:?}" , res);
             res
         }
     };

@@ -4,7 +4,8 @@ use std::cell::LazyCell;
 
 use crate::{
     init_enable_hook,
-    memory::{AddressLocation, DX_VERSION}, transparent_call,
+    memory::{Address, AddressLocation, DX_VERSION},
+    transparent_call,
 };
 
 const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.module_name("renderer"));
@@ -20,15 +21,15 @@ pub mod shape_engine {
 }
 
 pub fn init() {
-    let shape_engine_get_instance_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?getInstance@ShapeEngine@rend@@SAPEAV12@XZ".into(),
-    };
+    let shape_engine_get_instance_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?getInstance@ShapeEngine@rend@@SAPEAV12@XZ".into()),
+    );
 
-    let drawline_address = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?drawLine@ShapeEngine@rend@@QEAAXAEBV?$Vector2Template@M@m@@0@Z".into(),
-    };
+    let drawline_address = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?drawLine@ShapeEngine@rend@@QEAAXAEBV?$Vector2Template@M@m@@0@Z".into()),
+    );
 
     init_enable_hook!(
         shape_engine::getInstance, @ shape_engine_get_instance_address -> transparent_call!(shape_engine::getInstance,);

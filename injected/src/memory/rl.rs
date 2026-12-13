@@ -1,4 +1,33 @@
-pub fn init() {}
+use std::cell::LazyCell;
+
+use crate::{
+    init_enable_hook,
+    memory::{Address, AddressLocation, DX_VERSION, app::event::Event},
+    transparent_call,
+};
+
+const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.module_name("rl"));
+
+pub fn init() {
+    let lockless_fifo_push_addr = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?push@LocklessFifo@r@@QEAA_NPEBD_K_N@Z".into()),
+    );
+    let lockless_fifo_peek_addr = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?peek@LocklessFifo@r@@QEAAPEBDAEA_K@Z".into()),
+    );
+
+    init_enable_hook!(
+        lockless_fifo::push, @ lockless_fifo_push_addr -> transparent_call!(lockless_fifo::push, this, obj, size, unk);
+        lockless_fifo::peek, @ lockless_fifo_peek_addr -> custom_peek;
+    );
+}
+
+fn custom_peek(this: *const lockless_fifo::LocklessFifo, out: *const Event) -> *const Event {
+    let res = unsafe { lockless_fifo::peek.call(this, out) };
+    res
+}
 
 pub mod game_update_object_state {
     use crate::memory::net::network_address::NetworkRole;
@@ -48,3 +77,19 @@ pub mod component_state_base {
 }
 
 type GlobalID = u64;
+
+pub mod lockless_fifo {
+    use retour::static_detour;
+
+    use crate::memory::app::event::Event;
+
+    #[repr(C)]
+    pub struct LocklessFifo {
+        vtable: usize,
+    }
+
+    static_detour! {
+        pub static push: unsafe extern "system" fn(*const LocklessFifo, usize, usize, bool) -> bool;
+        pub static peek: unsafe extern "system" fn(*const LocklessFifo, *const Event) -> *const Event;
+    }
+}

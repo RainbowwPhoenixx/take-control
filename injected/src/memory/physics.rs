@@ -1,10 +1,9 @@
-use character_controller::CharacterControllerState;
-
 use std::cell::LazyCell;
 
 use crate::{
     init_enable_hook,
-    memory::{AddressLocation, DX_VERSION}, transparent_call,
+    memory::{Address, AddressLocation, DX_VERSION},
+    transparent_call,
 };
 
 const MODULE_NAME: LazyCell<String> = LazyCell::new(|| DX_VERSION.module_name("physics"));
@@ -60,26 +59,17 @@ pub mod character_controller {
 }
 
 pub fn init() {
-    let start_step_addr = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "?startStep@PhysicsScene@physics@@QEAAXXZ".into(),
-    };
-    let char_controller_ctor_addr = AddressLocation::ModuleExport {
-        module_name: MODULE_NAME.clone(),
-        symbol: "??0CharacterController@physics@@QEAA@AEAVCharacterControllerState@1@PEAVGameObject@r@@H@Z".into(),
-    };
-
-    let char_ctor = |this, state: *mut CharacterControllerState, b, c| unsafe {
-        if state.as_ref().unwrap().is_player {
-            character_controller::CONTROLLER = this;
-            state.as_mut().unwrap().is_using_gravity = false;
-        }
-
-        character_controller::CharacterController_ctor.call(this, state, b, c)
-    };
+    let start_step_addr = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("?startStep@PhysicsScene@physics@@QEAAXXZ".into()),
+    );
+    let char_controller_ctor_addr = AddressLocation::new(
+        MODULE_NAME.clone(),
+        Address::Export("??0CharacterController@physics@@QEAA@AEAVCharacterControllerState@1@PEAVGameObject@r@@H@Z".into()),
+    );
 
     init_enable_hook!(
         physics_scene::startStep,                       @ start_step_addr ->           transparent_call!(physics_scene::startStep, this);
-        character_controller::CharacterController_ctor, @ char_controller_ctor_addr -> char_ctor;
+        character_controller::CharacterController_ctor, @ char_controller_ctor_addr -> transparent_call!(character_controller::CharacterController_ctor, this, state, b, c);
     );
 }

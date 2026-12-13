@@ -1,4 +1,4 @@
-use chumsky::{prelude::*};
+use chumsky::prelude::*;
 
 /// Defines how the TAS should start.
 #[derive(Debug, Clone)]
@@ -13,6 +13,7 @@ pub struct ScriptLine {
     pub tick: u32,
     pub keys: Vec<char>,
     pub mouse: Option<(i32, i32)>,
+    pub mouse_buttons: Option<(Option<bool>, Option<bool>)>,
 }
 
 #[derive(Debug, Clone)]
@@ -45,15 +46,38 @@ impl Script {
 
         let key = one_of("WASDwasd");
 
+        let signed_int = just('-')
+            .or_not()
+            .chain::<char, _, _>(text::int(10))
+            .collect::<String>()
+            .map(|num| num.parse::<i32>().unwrap());
+
+        let int_coords = signed_int.padded().then(signed_int).padded();
+
+        let mouse_buttons = one_of("Ll")
+            .map(|c: char| c.is_ascii_uppercase())
+            .or_not()
+            .then(one_of("Rr").map(|c: char| c.is_ascii_uppercase()).or_not());
+
         let line = tick
             .then_ignore(just('>'))
             .then(key.repeated())
+            .then(
+                just('|')
+                    .ignore_then(
+                        int_coords
+                            .or_not()
+                            .then(just('|').ignore_then(mouse_buttons.or_not()).or_not()),
+                    )
+                    .or_not(),
+            )
             .then_ignore(comment.or_not())
-            .map(|((is_relative, tick), keys)| ScriptLine {
+            .map(|(((is_relative, tick), keys), mouse)| ScriptLine {
                 relative: is_relative.is_some(),
                 tick,
                 keys,
-                mouse: None,
+                mouse: mouse.map(|m| m.0).flatten(),
+                mouse_buttons: mouse.map(|m| m.1.flatten()).flatten(),
             });
 
         let lines = line
@@ -127,10 +151,10 @@ mod tests {
         let script = "
         version 0
         start now
-        
+
         1>wasd
         2>|
-        3> 
+        3>
         4> // test
         +5>//test
         ";

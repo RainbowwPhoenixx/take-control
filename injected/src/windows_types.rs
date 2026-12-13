@@ -1,5 +1,8 @@
-#[repr(C)]
+use windows::Win32::UI::Input::KeyboardAndMouse;
+
+#[repr(u16)]
 #[allow(non_camel_case_types, unused)]
+#[derive(Debug, strum::FromRepr)]
 pub enum VirtualKeyCode {
     // Mouse
     LButton = 0x01,
@@ -72,4 +75,77 @@ pub enum VirtualKeyCode {
     Down = 0x28,
     Insert = 0x2D,
     Delete = 0x2E,
+
+    // Funcion keys
+    F1 = KeyboardAndMouse::VK_F1.0,
+    F2 = KeyboardAndMouse::VK_F2.0,
+    F3 = KeyboardAndMouse::VK_F3.0,
+    F4 = KeyboardAndMouse::VK_F4.0,
+    F5 = KeyboardAndMouse::VK_F5.0,
+    F6 = KeyboardAndMouse::VK_F6.0,
+    F7 = KeyboardAndMouse::VK_F7.0,
+    F8 = KeyboardAndMouse::VK_F8.0,
+    F9 = KeyboardAndMouse::VK_F9.0,
+    F10 = KeyboardAndMouse::VK_F10.0,
+    F11 = KeyboardAndMouse::VK_F11.0,
+    F12 = KeyboardAndMouse::VK_F12.0,
+}
+
+#[repr(C)]
+#[allow(non_camel_case_types, unused)]
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum WindowMessage {
+    WM_NULL = 0,
+    WM_CREATE = 1,
+    WM_DESTROY = 2,
+    WM_MOVE = 3,
+    WM_SIZE = 5,
+    WM_ACTIVATE = 6,
+    WM_SETFOCUS = 7,
+    WM_KILLFOCUS = 8,
+    WM_PAINT = 15,
+    WM_CLOSE = 16,
+    WM_ACTIVATEAPP = 28,
+    WM_SETCURSOR = 32,
+    WM_MOUSEACTIVATE = 33,
+    WM_WINDOWPOSCHANGING = 70,
+    WM_WINDOWPOSCHANGED = 71,
+    WM_GETICON = 127,
+    WM_NCHITTEST = 132,
+    WM_NCACTIVATE = 134,
+    WM_NCMOUSEMOVE = 160,
+    WM_NCLBUTTONDOWN = 161,
+    WM_NCLBUTTONUP = 162,
+    WM_NCLBUTTONDBLCLK = 163,
+    WM_NCRBUTTONDOWN = 164,
+    WM_NCRBUTTONUP = 165,
+    WM_NCRBUTTONDBLCLK = 166,
+    WM_INPUT = 255,
+    WM_KEYDOWN = 256,
+    WM_KEYUP = 257,
+    WM_CHAR = 258,
+    WM_SYSKEYDOWN = 260,
+    WM_SYSKEYUP = 261,
+    WM_SYSCOMMAND = 274,
+    WM_TIMER = 275,
+    WM_MOUSEMOVE = 512,
+    WM_LBUTTONDOWN = 513,
+    WM_LBUTTONUP = 514,
+    WM_LBUTTONDBLCLK = 515,
+    WM_RBUTTONDOWN = 516,
+    WM_RBUTTONUP = 517,
+    WM_RBUTTONDBLCLK = 518,
+    WM_MBUTTONDOWN = 519,
+    WM_MBUTTONUP = 520,
+    WM_MBUTTONDBLCLK = 521,
+    WM_MOUSEWHEEL = 522,
+    WM_CAPTURECHANGED = 533,
+    WM_DEVICECHANGE = 537,
+    WM_EXITSIZEMOVE = 562,
+    WM_IME_SETCONTEXT = 641,
+    WM_IME_NOTIFY = 642,
+    WM_NCMOUSELEAVE = 674,
+
+    // The Debug impl will default to displaying the last variant when none corresponds
+    UNKNOWN,
 }

@@ -12,8 +12,10 @@ pub struct TasToolGui {
 
 impl TasToolGui {
     pub fn new() -> Self {
+        let filename: String = "C:\\Users\\rainbow\\Documents\\control-tas\\test.ctas".into();
+        TasPlayer::get().set_script_name(filename.clone());
         Self {
-            filename: "test.ctas".into(),
+            filename,
             tas_pause_at: 0,
         }
     }
@@ -26,14 +28,16 @@ impl ImguiRenderLoop for TasToolGui {
             .size([320., 200.], imgui::Condition::FirstUseEver)
             .build(|| {
                 if ui.button("start TAS") {
-                    TasPlayer::get().start(Some(self.filename.clone()));
+                    TasPlayer::get().start();
                 }
 
                 if ui.button("resume TAS") {
-                    TasPlayer::get().resume();
+                    TasPlayer::get().toggle_pause();
                 }
 
-                let _ = ui.input_text("Filename", &mut self.filename).build();
+                if ui.input_text("Filename", &mut self.filename).build() {
+                    TasPlayer::get().set_script_name(self.filename.clone());
+                }
                 if ui.input_scalar("Pause at", &mut self.tas_pause_at).build() {
                     TasPlayer::get().pauseat_tick = self.tas_pause_at;
                 }
